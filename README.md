@@ -55,10 +55,9 @@ flutter pub get
 루트 디렉토리에 `.env` 파일 생성:
 
 ```env
-API_BASE_URL=http://localhost:3000
-KAKAO_MAP_API_KEY=your_key
-WEATHER_API_KEY=your_key
-OPENAI_API_KEY=your_key
+
+GOOGLE_PLACES_API_KEY=AIzaSyD3z7miPHWKb1LZiw1XZHnHGEDwDluMThs
+GOOGLE_MAPS_API_KEY_IOS=AIzaSyBZwkpEw0oxNqiWWXEtKqI1zUEZ5USTn8c
 ```
 
 ### 3️⃣ Mock/Real API 전환
@@ -126,29 +125,6 @@ feature/
     └── widgets/             # UI 컴포넌트
 ```
 
----
-
-## 📅 개발 일정 (3주)
-
-### Week 1 (11/22~11/28) ✅
-- 프로젝트 세팅
-- Mock 데이터 작성
-- 홈 화면 UI
-- 경로 검색 기본 기능
-
-### Week 2 (11/29~12/5)
-- 경로 결과 화면
-- 지도 연동
-- 날씨 API 연동
-- 알림 시스템
-
-### Week 3 (12/6~12/13)
-- 즐겨찾기 기능
-- 마이페이지
-- 버그 수정 & 테스트
-- 발표 준비
-
----
 
 ## 🔧 주요 명령어
 
@@ -167,29 +143,3 @@ flutter build apk --release
 flutter build appbundle --release
 flutter build ios --release
 ```
-
----
-
-## 👥 팀원
-
-- **Frontend**: [이름]
-- **Backend**: [이름]
-
----
-
-## 📝 문서
-
-- [API 명세서](./API_SPEC.md)
-- [개발 가이드](./DEVELOPMENT_GUIDE.md)
-
----
-
-## 📄 License
-
-MIT License
-
----
-
-## 📞 문의
-
-프로젝트 관련 문의사항은 이슈를 등록해주세요.
