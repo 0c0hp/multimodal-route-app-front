@@ -45,5 +45,12 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- ✅ 위치 권한 추가 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+    <string>경로 추천을 위해 현재 위치가 필요합니다</string>
+    <key>NSLocationAlwaysUsageDescription</key>
+    <string>경로 안내를 위해 위치 정보가 필요합니다</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>실시간 경로 안내를 위해 위치 정보가 필요합니다</string>
 </dict>
 </plist>

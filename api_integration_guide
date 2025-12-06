@@ -1,0 +1,519 @@
+# 🚀 API 연동 가이드
+
+## 📋 목차
+1. [Mock에서 Real API로 전환](#1-mock에서-real-api로-전환)
+2. [GPS 위치 추적](#2-gps-위치-추적)
+3. [장소 검색 API](#3-장소-검색-api)
+4. [경로 검색 API](#4-경로-검색-api)
+5. [AI 추천 로직](#5-ai-추천-로직)
+
+---
+
+## 1. Mock에서 Real API로 전환
+
+### ✅ main.dart 수정
+```dart
+// 이 한 줄만 바꾸면 됨!
+const bool useMock = false;  // true → false
+```
+
+### 📁 영향받는 파일
+- `lib/main.dart` - useMock 플래그
+- `lib/features/route/data/repositories/route_mock_repository.dart` - 사용 안 됨
+- `lib/features/route/data/repositories/route_api_repository.dart` - 사용됨
+- `lib/features/mypage/data/repositories/user_mock_repository.dart` - 사용 안 됨
+- `lib/features/mypage/data/repositories/user_api_repository.dart` - 사용됨
+
+---
+
+## 2. GPS 위치 추적
+
+### ⚠️ navigation_guide_page.dart 수정 필요!
+
+#### 현재 (Mock 타이머)
+```dart
+_timer = Timer.periodic(Duration(seconds: 10), (timer) {
+  _secondsElapsed += 10;
+  
+  if (_secondsElapsed % 30 == 0) {
+    _moveToNextStep();  // 30초마다 자동
+  }
+});
+```
+
+#### 실제 API 연동 후
+```dart
+// 1. pubspec.yaml에 추가
+dependencies:
+  geolocator: ^11.0.0
+  
+// 2. GPS 권한 설정
+// Android: android/app/src/main/AndroidManifest.xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+// iOS: ios/Runner/Info.plist
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>경로 안내를 위해 위치 정보가 필요합니다</string>
+
+// 3. LocationService 생성 (lib/core/services/location_service.dart)
+import 'package:geolocator/geolocator.dart';
+
+class LocationService {
+  static Stream<Position> startTracking() {
+    return Geolocator.getPositionStream(
+      locationSettings: LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10, // 10m마다 업데이트
+      ),
+    );
+  }
+  
+  static double calculateDistance(
+    double lat1, double lng1,
+    double lat2, double lng2,
+  ) {
+    return Geolocator.distanceBetween(lat1, lng1, lat2, lng2);
+  }
+}
+
+// 4. navigation_guide_page.dart에서 사용
+void _startNavigation() {
+  LocationService.startTracking().listen((position) {
+    final currentLat = position.latitude;
+    final currentLng = position.longitude;
+    
+    final targetStep = widget.route.steps[_currentStepIndex];
+    final distance = LocationService.calculateDistance(
+      currentLat, currentLng,
+      targetStep.lat, targetStep.lng,  // ⚠️ RouteStep에 lat, lng 추가 필요!
+    );
+    
+    if (distance < 50) {  // 50m 이내면 다음 단계
+      _moveToNextStep();
+    }
+  });
+}
+```
+
+### ⚠️ RouteStep 모델에 위도/경도 추가 필요!
+```dart
+// lib/features/route/data/models/route_model.dart
+class RouteStep {
+  final TransportType type;
+  final String from;
+  final String to;
+  final int duration;
+  final int? cost;
+  final int? distance;
+  final String? line;
+  final double? lat;      // ← 추가!
+  final double? lng;      // ← 추가!
+  
+  RouteStep({
+    required this.type,
+    required this.from,
+    required this.to,
+    required this.duration,
+    this.cost,
+    this.distance,
+    this.line,
+    this.lat,   // ← 추가!
+    this.lng,   // ← 추가!
+  });
+}
+```
+
+---
+
+## 3. 장소 검색 API
+
+### ⚠️ location_search_page.dart 수정 필요!
+
+#### 현재 (Mock 데이터)
+```dart
+final List<LocationModel> _mockLocations = [
+  LocationModel(name: '잠실역', address: '서울시 송파구', ...),
+  // ...
+];
+```
+
+#### 실제 API 연동 후
+```dart
+// 1. Kakao Map API 사용
+// pubspec.yaml
+dependencies:
+  dio: ^5.0.0
+
+// 2. Kakao REST API 키 발급
+// https://developers.kakao.com/
+
+// 3. API 호출
+class LocationSearchApi {
+  final Dio dio;
+  final String apiKey = 'YOUR_KAKAO_API_KEY';
+  
+  Future<List<LocationModel>> searchPlaces(String query) async {
+    final response = await dio.get(
+      'https://dapi.kakao.com/v2/local/search/keyword.json',
+      queryParameters: {'query': query},
+      options: Options(
+        headers: {'Authorization': 'KakaoAK $apiKey'},
+      ),
+    );
+    
+    final List<dynamic> documents = response.data['documents'];
+    return documents.map((doc) => LocationModel(
+      name: doc['place_name'],
+      address: doc['address_name'],
+      lat: double.parse(doc['y']),
+      lng: double.parse(doc['x']),
+    )).toList();
+  }
+}
+
+// 4. location_search_page.dart에서 사용
+void _filterLocations() async {
+  final query = _searchController.text;
+  if (query.isEmpty) return;
+  
+  final results = await LocationSearchApi().searchPlaces(query);
+  setState(() {
+    _filteredLocations = results;
+  });
+}
+```
+
+---
+
+## 4. 경로 검색 API
+
+### ⚠️ route_api.dart 수정 필요!
+
+#### Backend API 엔드포인트 (Node.js 예시)
+```javascript
+// POST /api/routes/search
+{
+  "origin": {
+    "name": "잠실역",
+    "lat": 37.5133,
+    "lng": 127.1000
+  },
+  "destination": {
+    "name": "가천대학교",
+    "lat": 37.4511,
+    "lng": 127.1286
+  },
+  "mode": "fast",  // fast, cheap, taxi, custom
+  "arrivalTime": "2024-12-13T08:00:00Z",  // optional
+  "userPreferences": {
+    "maxTransfers": 3,
+    "maxWalkMinutes": 10
+  }
+}
+
+// Response
+{
+  "data": {
+    "routes": [
+      {
+        "id": "route_123",
+        "mode": "fast",
+        "totalDuration": 35,
+        "totalCost": 2800,
+        "transfers": 2,
+        "arrivalTime": "2024-12-13T07:45:00Z",
+        "steps": [
+          {
+            "type": "subway",
+            "from": "잠실역",
+            "to": "복정역",
+            "duration": 15,
+            "cost": 1400,
+            "distance": 8500,
+            "line": "8호선",
+            "lat": 37.4705,
+            "lng": 127.1261
+          },
+          // ...
+        ],
+        "recommendReason": "가장 빠른 경로입니다"
+      }
+    ]
+  }
+}
+```
+
+#### Flutter API 호출
+```dart
+// lib/features/route/data/api/route_api.dart
+class RouteApi {
+  final Dio dio;
+
+  Future<List<RouteModel>> searchRoute({
+    required LocationModel origin,
+    required LocationModel destination,
+    required RouteMode mode,
+    DateTime? arrivalTime,
+    UserPreferences? preferences,
+  }) async {
+    final response = await dio.post(
+      '/routes/search',
+      data: {
+        'origin': origin.toJson(),
+        'destination': destination.toJson(),
+        'mode': mode.toString().split('.').last,
+        'arrivalTime': arrivalTime?.toIso8601String(),
+        'userPreferences': preferences?.toJson(),
+      },
+    );
+
+    final List<dynamic> data = response.data['data']['routes'];
+    return data.map((json) => RouteModel.fromJson(json)).toList();
+  }
+}
+```
+
+---
+
+## 5. AI 추천 로직
+
+### Option A: Backend AI (추천!)
+```javascript
+// Node.js + OpenAI API
+const openai = require('openai');
+
+app.post('/api/routes/search', async (req, res) => {
+  const { origin, destination, mode, userPreferences, naturalLanguage } = req.body;
+  
+  if (mode === 'custom' && naturalLanguage) {
+    // AI에게 사용자 요청 분석 요청
+    const aiResponse = await openai.chat.completions.create({
+      model: "gpt-4",
+      messages: [
+        {
+          role: "system",
+          content: "당신은 교통 경로 추천 전문가입니다. 사용자의 요청을 분석하여 최적의 경로를 추천하세요."
+        },
+        {
+          role: "user",
+          content: `출발: ${origin.name}, 도착: ${destination.name}, 요청: ${naturalLanguage}`
+        }
+      ]
+    });
+    
+    // AI 응답 기반으로 가중치 계산
+    const weights = parseAIResponse(aiResponse);
+    
+    // 가중치 적용해서 경로 정렬
+    routes = sortByWeights(routes, weights);
+  }
+  
+  res.json({ data: { routes } });
+});
+```
+
+### Option B: Rule-based 로직 (간단)
+```dart
+// lib/features/route/data/repositories/route_api_repository.dart
+List<RouteModel> _sortCustomRoutes(
+  List<RouteModel> routes,
+  UserPreferences preferences,
+) {
+  return routes.where((route) {
+    // 사용자 설정 필터링
+    if (route.transfers > preferences.maxTransfers) return false;
+    if (route.walkTime > preferences.maxWalkMinutes) return false;
+    return true;
+  }).toList()..sort((a, b) {
+    // 가중치 계산 (시간 60%, 비용 30%, 환승 10%)
+    final scoreA = (a.totalDuration * 0.6) + 
+                   (a.totalCost * 0.3) + 
+                   (a.transfers * 10 * 0.1);
+    final scoreB = (b.totalDuration * 0.6) + 
+                   (b.totalCost * 0.3) + 
+                   (b.transfers * 10 * 0.1);
+    return scoreA.compareTo(scoreB);
+  });
+}
+```
+
+---
+
+## 📌 체크리스트
+
+### Week 2: API 연동 시작
+- [ ] Backend API 서버 구축 (Node.js + Express)
+- [ ] PostgreSQL 데이터베이스 설정
+- [ ] Kakao Map API 키 발급
+- [ ] 장소 검색 API 연동 (location_search_page.dart)
+- [ ] main.dart useMock = false로 변경
+- [ ] route_api.dart 실제 엔드포인트 연결
+
+### Week 3: GPS 및 AI 연동
+- [ ] GPS 권한 설정 (Android + iOS)
+- [ ] geolocator 패키지 추가
+- [ ] LocationService 생성
+- [ ] navigation_guide_page.dart GPS 기반으로 수정
+- [ ] RouteStep에 lat, lng 추가
+- [ ] OpenAI API 키 발급 (AI 사용 시)
+- [ ] AI 추천 로직 구현
+
+---
+
+## 💡 중요 참고사항
+
+1. **환경변수 관리**
+   - API 키는 절대 코드에 직접 넣지 말 것!
+   - `.env` 파일 사용 추천
+   - `flutter_dotenv` 패키지 사용
+
+2. **에러 처리**
+   - 네트워크 에러 처리
+   - GPS 권한 거부 처리
+   - API 응답 에러 처리
+
+3. **성능 최적화**
+   - 경로 캐싱
+   - 이미지 최적화
+   - API 호출 최소화
+
+4. **보안**
+   - HTTPS 사용
+   - API 키 암호화
+   - 사용자 데이터 보호
+
+
+   # 🚀 API 연동 간단 가이드
+
+## 📌 main.dart에서 주석만 해제하면 끝!
+
+---
+
+## 1️⃣ Route API 연동 (경로 검색)
+
+### ✅ 이미 준비됨! useMock만 false로 바꾸면 됨
+
+```dart
+// main.dart 15번째 줄
+const bool useMock = false;  // ← true를 false로 변경
+
+// dio.baseUrl 변경
+baseUrl: 'http://your-server.com/api',  // ← 실제 서버 주소로 변경
+```
+
+**완료!** Route API 연동 끝!
+
+---
+
+## 2️⃣ Weather API 연동 (날씨)
+
+### Step 1: Import 주석 해제 (4개)
+
+```dart
+// main.dart 46-47번째 줄 주석 해제
+import 'features/home/data/repositories/weather_api_repository.dart';  // ← 주석 해제
+import 'features/home/data/api/weather_api.dart';  // ← 주석 해제
+```
+
+### Step 2: Provider 주석 교체
+
+```dart
+// main.dart 105-110번째 줄
+ChangeNotifierProvider(
+  create: (_) => WeatherProvider(
+    // 🔧 아래 주석 해제하고 위에 주석 처리
+    // WeatherMockRepository(),  // ← 이 줄 주석 처리
+    useMock  // ← 이 줄 주석 해제
+        ? WeatherMockRepository()
+        : WeatherApiRepository(WeatherApi(dio)),
+  ),
+),
+```
+
+### Step 3: weather_api.dart에 API 키 입력
+
+```dart
+// lib/features/home/data/api/weather_api.dart
+final String apiKey = 'YOUR_OPENWEATHER_API_KEY';  // ← API 키 입력
+```
+
+**완료!** Weather API 연동 끝!
+
+---
+
+## 3️⃣ Auth API 연동 (로그인/회원가입)
+
+### Step 1: Import 주석 해제 (4개)
+
+```dart
+// main.dart 11-12번째 줄 주석 해제
+import 'features/auth/data/repositories/auth_api_repository.dart';  // ← 주석 해제
+import 'features/auth/data/api/auth_api.dart';  // ← 주석 해제
+```
+
+### Step 2: Provider 주석 교체
+
+```dart
+// main.dart 63-68번째 줄
+ChangeNotifierProvider(
+  create: (_) => AuthProvider(
+    // 🔧 아래 주석 해제하고 위에 주석 처리
+    // AuthMockRepository(),  // ← 이 줄 주석 처리
+    useMock  // ← 이 줄 주석 해제
+        ? AuthMockRepository()
+        : AuthApiRepository(AuthApi(dio)),
+  ),
+),
+```
+
+**완료!** Auth API 연동 끝!
+
+---
+
+## ⚠️ 연동 순서 추천
+
+### Week 1: Route API 연동
+```
+✅ useMock = false
+✅ Backend 서버 구축
+✅ 경로 검색 API 테스트
+```
+
+### Week 2: Weather API 연동
+```
+✅ OpenWeatherMap API 키 발급
+✅ import 주석 해제 (2개)
+✅ Provider 주석 교체
+```
+
+### Week 3: Auth API 연동 (선택)
+```
+⏸️ 소셜 로그인은 Mock으로 충분!
+⏸️ 시간 있으면 Google만 연동
+```
+
+---
+
+## 🔍 에러 해결
+
+### "Undefined class" 에러
+→ import 주석 해제 했는지 확인!
+
+### "Connection refused" 에러
+→ Backend 서버 실행 확인!
+
+### "API Key invalid" 에러
+→ API 키 제대로 입력했는지 확인!
+
+---
+
+## 📞 API 키 발급 링크
+
+- OpenWeatherMap: https://openweathermap.org/api
+- Kakao Map: https://developers.kakao.com/
+- Google Cloud: https://console.cloud.google.com/
+
+---
+
+**주석만 해제하면 끝! 쉽지?** ✅🚀

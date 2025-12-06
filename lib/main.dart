@@ -1,125 +1,191 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';  // 👈 추가!
+import 'package:provider/provider.dart';
+import 'package:dio/dio.dart';
 
-void main() {
+// App
+import 'app/config/app_router.dart';
+
+// ============================================
+// 📌 Auth
+// ============================================
+import 'features/auth/providers/auth_provider.dart';
+import 'features/auth/data/repositories/auth_mock_repository.dart';
+import 'features/auth/data/repositories/auth_api_repository.dart';
+import 'features/auth/data/api/auth_api.dart';
+
+// ============================================
+// 📌 Route
+// ============================================
+import 'features/route/providers/route_provider.dart';
+import 'features/route/data/repositories/route_mock_repository.dart';
+import 'features/route/data/repositories/route_api_repository.dart';
+import 'features/route/data/api/route_api.dart';
+
+// ============================================
+// 📌 MyPage
+// ============================================
+import 'features/mypage/providers/user_preferences_provider.dart';
+import 'features/mypage/data/repositories/user_mock_repository.dart';
+import 'features/mypage/data/repositories/user_api_repository.dart';
+import 'features/mypage/data/api/user_api.dart';
+
+// ============================================
+// 📌 Favorites
+// ============================================
+import 'features/favorites/providers/favorite_provider.dart';
+import 'features/favorites/data/repositories/favorite_mock_repository.dart';
+
+// ============================================
+// 📌 Weather
+// ============================================
+import 'features/home/providers/weather_provider.dart';
+import 'features/home/data/repositories/weather_mock_repository.dart';
+import 'features/home/data/repositories/weather_api_repository.dart';
+import 'features/home/data/api/weather_api.dart';
+
+// ✅ main 함수 수정 (async 추가)
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // ✅ .env 파일 로드
+  await dotenv.load(fileName: ".env");
+  
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
+    // ============================================
+    // ⚙️ API 연동 설정
+    // ============================================
+    // 🔧 이 값만 true → false로 바꾸면 모든 API가 연동됨!
+    const bool useMock = true;
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+    // Dio 설정 (API 모드용)
+    final dio = Dio(BaseOptions(
+      baseUrl: 'http://localhost:3000/api',  // 🔧 실제 서버 주소로 변경
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 3),
+    ));
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text(
-              'You have pushed the button this many times:',
-            ),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
+    return MultiProvider(
+      providers: [
+        // ============================================
+        // 📌 Auth Provider
+        // ============================================
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            useMock
+                ? AuthMockRepository()
+                : AuthApiRepository(AuthApi(dio)),
+          ),
         ),
+        
+        // ============================================
+        // 📌 Route Provider
+        // ============================================
+        ChangeNotifierProvider(
+          create: (_) => RouteProvider(
+            useMock
+                ? RouteMockRepository()
+                : RouteApiRepository(RouteApi(dio)),
+          ),
+        ),
+        
+        // ============================================
+        // 📌 User Preferences Provider
+        // ============================================
+        ChangeNotifierProvider(
+          create: (_) => UserPreferencesProvider(
+            useMock
+                ? UserMockRepository()
+                : UserApiRepository(UserApi(dio)),
+          ),
+        ),
+        
+        // ============================================
+        // 📌 Favorites Provider (항상 Mock)
+        // ============================================
+        ChangeNotifierProvider(
+          create: (_) => FavoritesProvider(
+            FavoriteMockRepository(),
+          ),
+        ),
+        
+        // ============================================
+        // 📌 Weather Provider
+        // ============================================
+        ChangeNotifierProvider(
+          create: (_) => WeatherProvider(
+            useMock
+                ? WeatherMockRepository()
+                : WeatherApiRepository(WeatherApi(dio)),
+          ),
+        ),
+      ],
+      child: MaterialApp.router(
+        title: 'Multimodal Route App',
+        
+        // ============================================
+        // 🇰🇷 한글 설정 추가!
+        // ============================================
+        locale: const Locale('ko', 'KR'),
+        supportedLocales: const [
+          Locale('ko', 'KR'),
+          Locale('en', 'US'),
+        ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+          useMaterial3: true,
+        ),
+        routerConfig: appRouter,
+        debugShowCheckedModeBanner: false,
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
     );
   }
 }
+
+// ============================================
+// 📋 API 연동 체크리스트
+// ============================================
+/*
+
+✅ 한 줄만 바꾸면 끝!
+
+Step 1: useMock = false로 변경
+----------------------------------------
+const bool useMock = false;  // ← true를 false로!
+
+
+Step 2: 서버 주소 변경
+----------------------------------------
+baseUrl: 'http://your-server.com/api',  // ← 실제 서버 주소
+
+
+✅ 자동으로 전환되는 것들:
+- Auth (로그인/회원가입/소셜 로그인)
+- Route (경로 검색)
+- User Preferences (사용자 설정)
+- Weather (날씨)
+
+⚠️ 항상 Mock으로 유지:
+- Favorites (즐겨찾기) - 서버 필요 없음
+
+
+📝 추가 설정 필요한 것들:
+1. weather_api.dart에 OpenWeatherMap API 키 입력
+2. auth_api.dart에 소셜 로그인 설정 (선택)
+3. Backend 서버 실행
+
+*/

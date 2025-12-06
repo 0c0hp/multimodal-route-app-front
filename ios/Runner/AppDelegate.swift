@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import GoogleMaps  // ✅ Google Maps import 추가
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -7,6 +8,9 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // ✅ Google Maps API 키 설정
+    GMSServices.provideAPIKey("AIzaSyBZwkpEw0oxNqiWWXEtKqI1zUEZ5USTn8c")
+    
     GeneratedPluginRegistrant.register(with: self)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
