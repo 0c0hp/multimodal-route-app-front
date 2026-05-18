@@ -33,11 +33,6 @@ class WeatherProvider with ChangeNotifier {
     }
   }
 
-  // ✅ fetchWeather 메서드 추가
-  Future<void> fetchWeather() async {
-    await loadWeather();
-  }
-
   Future<void> refresh() async {
     await loadWeather();
   }

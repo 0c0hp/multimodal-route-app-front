@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../../route/providers/route_provider.dart';
 import '../../providers/weather_provider.dart';
 import '../widgets/weather_card.dart';
@@ -22,7 +23,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<WeatherProvider>().fetchWeather();
+      context.read<WeatherProvider>().refresh();
     });
   }
 
@@ -62,53 +63,123 @@ class _HomePageState extends State<HomePage> {
 
   void _showCustomInputDialog() {
     final controller = TextEditingController();
-    
+    final stt = SpeechToText();
+    bool isListening = false;
+    bool sttAvailable = false;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('✨ 맞춤형 경로 요청'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '원하시는 경로를 자유롭게 입력하세요',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: '예: 환승은 최대 2번까지만 하고 싶어요\n예: 도보는 10분 이내로 줄여주세요\n예: 지하철은 타기 싫어요',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () {
-              final input = controller.text.trim();
-              Navigator.pop(context);
-              
-              if (input.isNotEmpty) {
-                context.read<RouteProvider>().setCustomNaturalLanguage(input);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('맞춤형 요청이 적용되었습니다: $input'),
-                    duration: const Duration(seconds: 2),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('✨ 맞춤형 경로 요청'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '원하시는 경로를 자유롭게 입력하거나 음성으로 말씀해 주세요',
+                  style: TextStyle(fontSize: 14, color: Colors.grey),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: '예: 환승은 최대 2번까지만 하고 싶어요\n예: 도보는 10분 이내로 줄여주세요\n예: 지하철은 타기 싫어요',
+                    border: OutlineInputBorder(),
                   ),
-                );
-              }
-            },
-            child: const Text('적용'),
-          ),
-        ],
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: GestureDetector(
+                    onTap: () async {
+                      if (isListening) {
+                        await stt.stop();
+                        setDialogState(() => isListening = false);
+                        return;
+                      }
+
+                      sttAvailable = await stt.initialize(
+                        onError: (_) => setDialogState(() => isListening = false),
+                      );
+
+                      if (!sttAvailable) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('음성 인식을 사용할 수 없습니다')),
+                          );
+                        }
+                        return;
+                      }
+
+                      setDialogState(() => isListening = true);
+                      await stt.listen(
+                        localeId: 'ko_KR',
+                        onResult: (result) {
+                          controller.text = result.recognizedWords;
+                          if (result.finalResult) {
+                            setDialogState(() => isListening = false);
+                          }
+                        },
+                      );
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isListening ? Colors.red : Colors.blue,
+                        boxShadow: isListening
+                            ? [BoxShadow(color: Colors.red.withValues(alpha: 0.4), blurRadius: 12, spreadRadius: 4)]
+                            : [],
+                      ),
+                      child: Icon(
+                        isListening ? Icons.mic : Icons.mic_none,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                    ),
+                  ),
+                ),
+                if (isListening)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Center(
+                      child: Text('듣고 있어요...', style: TextStyle(color: Colors.red, fontSize: 13)),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  stt.stop();
+                  Navigator.pop(context);
+                },
+                child: const Text('취소'),
+              ),
+              TextButton(
+                onPressed: () {
+                  final input = controller.text.trim();
+                  stt.stop();
+                  Navigator.pop(context);
+
+                  if (input.isNotEmpty) {
+                    context.read<RouteProvider>().setCustomNaturalLanguage(input);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('맞춤형 요청이 적용되었습니다: $input'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('적용'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

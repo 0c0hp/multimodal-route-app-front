@@ -174,7 +174,7 @@ class RouteCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: _getStepColor(route.steps[i]).withValues(alpha: 0.2),
+                  color: route.steps[i].type.color.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -185,7 +185,7 @@ class RouteCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              
+
               // 정보
               Expanded(
                 child: Column(
@@ -198,7 +198,7 @@ class RouteCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: _getStepColor(route.steps[i]),
+                            color: route.steps[i].type.color,
                           ),
                         ),
                         if (route.steps[i].line != null) ...[
@@ -206,7 +206,7 @@ class RouteCard extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: _getStepColor(route.steps[i]).withValues(alpha: 0.2),
+                              color: route.steps[i].type.color.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -214,7 +214,7 @@ class RouteCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: _getStepColor(route.steps[i]),
+                                color: route.steps[i].type.color,
                               ),
                             ),
                           ),
@@ -257,19 +257,6 @@ class RouteCard extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  Color _getStepColor(RouteStep step) {
-    switch (step.type) {
-      case TransportType.subway:
-        return Colors.blue;
-      case TransportType.bus:
-        return Colors.green;
-      case TransportType.taxi:
-        return Colors.orange;
-      case TransportType.walk:
-        return Colors.grey;
-    }
   }
 
   void _showAddFavoriteDialog(BuildContext context, RouteModel route, FavoritesProvider provider) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import '../../data/models/route_model.dart';
@@ -22,17 +23,37 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
   int _secondsElapsed = 0;
   final List<String> _messages = [];
   final ScrollController _scrollController = ScrollController();
+  final FlutterTts _tts = FlutterTts();
+  bool _isMuted = false;
+  bool _isSpeaking = false;
 
   @override
   void initState() {
     super.initState();
+    _initTts();
     _startNavigation();
+  }
+
+  Future<void> _initTts() async {
+    await _tts.setLanguage('ko-KR');
+    await _tts.setSpeechRate(0.5);
+    await _tts.setVolume(1.0);
+    _tts.setCompletionHandler(() => _isSpeaking = false);
+  }
+
+  Future<void> _speak(String text) async {
+    if (_isMuted || _isSpeaking) return;
+    // 이모지 제거 후 읽기
+    final clean = text.replaceAll(RegExp(r'[^\w\s가-힣.,!?~]'), '');
+    _isSpeaking = true;
+    await _tts.speak(clean);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _scrollController.dispose();
+    _tts.stop();
     super.dispose();
   }
 
@@ -118,8 +139,8 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
     setState(() {
       _messages.add(message);
     });
-    
-    // 자동 스크롤
+    _speak(message);
+
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -220,9 +241,11 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.more_vert),
+            icon: Icon(_isMuted ? Icons.volume_off : Icons.volume_up),
+            tooltip: _isMuted ? '음성 켜기' : '음성 끄기',
             onPressed: () {
-              // 옵션 메뉴
+              setState(() => _isMuted = !_isMuted);
+              if (_isMuted) _tts.stop();
             },
           ),
         ],
@@ -264,7 +287,7 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: _getStepColor(currentStep).withValues(alpha: 0.2),
+              color: currentStep.type.color.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: Text(currentStep.icon, style: const TextStyle(fontSize: 24)),
@@ -279,7 +302,7 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: _getStepColor(currentStep),
+                    color: currentStep.type.color,
                   ),
                 ),
                 if (currentStep.line != null)
@@ -384,16 +407,4 @@ class _NavigationGuidePageState extends State<NavigationGuidePage> {
     );
   }
 
-  Color _getStepColor(RouteStep step) {
-    switch (step.type) {
-      case TransportType.subway:
-        return Colors.blue;
-      case TransportType.bus:
-        return Colors.green;
-      case TransportType.taxi:
-        return Colors.orange;
-      case TransportType.walk:
-        return Colors.grey;
-    }
-  }
 }

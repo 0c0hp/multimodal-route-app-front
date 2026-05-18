@@ -10,6 +10,7 @@ class RouteProvider with ChangeNotifier {
   LocationModel? _destination;
   RouteMode _selectedMode = RouteMode.custom;
   String? _customNaturalLanguage;
+  DateTime? _desiredArrivalTime;
   
   // ✅ 각 모드별로 경로 저장
   RouteModel? _fastRoute;
@@ -28,6 +29,15 @@ class RouteProvider with ChangeNotifier {
   LocationModel? get destination => _destination;
   RouteMode get selectedMode => _selectedMode;
   String? get customNaturalLanguage => _customNaturalLanguage;
+  DateTime? get desiredArrivalTime => _desiredArrivalTime;
+
+  // 시간 내 도달 불가능 여부
+  bool get noRouteInTime {
+    if (_desiredArrivalTime == null) return false;
+    final routes = [_fastRoute, _cheapRoute, _taxiRoute, _customRoute].whereType<RouteModel>();
+    if (routes.isEmpty) return false;
+    return routes.every((r) => r.arrivalTime.isAfter(_desiredArrivalTime!));
+  }
   List<RouteModel> get routes => _routes;
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -45,6 +55,11 @@ class RouteProvider with ChangeNotifier {
 
   void setDestination(LocationModel location) {
     _destination = location;
+    notifyListeners();
+  }
+
+  void setDesiredArrivalTime(DateTime? time) {
+    _desiredArrivalTime = time;
     notifyListeners();
   }
 

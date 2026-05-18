@@ -51,21 +51,33 @@ class LocationInputSection extends StatelessWidget {
             const SizedBox(height: 12),
             
             // 도착 시간 입력
-            _buildTimeField(
-              context: context,
-              icon: Icons.access_time,
-              label: '도착 시각 입력',
-              onTap: () async {
-                final TimeOfDay? time = await showTimePicker(
+            Consumer<RouteProvider>(
+              builder: (context, routeProvider, _) {
+                final arrival = routeProvider.desiredArrivalTime;
+                final label = arrival != null
+                    ? '도착 시각: ${arrival.hour.toString().padLeft(2, '0')}:${arrival.minute.toString().padLeft(2, '0')}'
+                    : '도착 시각 입력';
+                return _buildTimeField(
                   context: context,
-                  initialTime: TimeOfDay.now(),
+                  icon: Icons.access_time,
+                  label: label,
+                  hasValue: arrival != null,
+                  onTap: () async {
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay.now(),
+                    );
+                    if (time != null && context.mounted) {
+                      final now = DateTime.now();
+                      final selected = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+                      // 선택 시각이 현재보다 이전이면 다음날로
+                      final arrival = selected.isBefore(now)
+                          ? selected.add(const Duration(days: 1))
+                          : selected;
+                      context.read<RouteProvider>().setDesiredArrivalTime(arrival);
+                    }
+                  },
                 );
-                
-                if (time != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('도착 시간: ${time.format(context)}')),
-                  );
-                }
               },
             ),
           ],
@@ -129,6 +141,7 @@ class LocationInputSection extends StatelessWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    bool hasValue = false,
   }) {
     return InkWell(
       onTap: onTap,
@@ -136,15 +149,25 @@ class LocationInputSection extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
+          border: Border.all(
+            color: hasValue ? Colors.blue : Colors.grey[300]!,
+            width: hasValue ? 2 : 1,
+          ),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(icon, color: Colors.grey[700]),
+            Icon(icon, color: hasValue ? Colors.blue : Colors.grey[700]),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 16)),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: hasValue ? FontWeight.bold : FontWeight.normal,
+                  color: hasValue ? Colors.blue : Colors.black87,
+                ),
+              ),
             ),
             Icon(Icons.chevron_right, color: Colors.grey[400]),
           ],

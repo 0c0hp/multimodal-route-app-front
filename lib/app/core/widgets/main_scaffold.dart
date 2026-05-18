@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../config/app_routes.dart';
 
 class MainScaffold extends StatelessWidget {
   final Widget child;
@@ -45,27 +46,20 @@ class MainScaffold extends StatelessWidget {
 
   int _getCurrentIndex(BuildContext context) {
     final String location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/home')) return 0;
-    if (location.startsWith('/map')) return 1;
-    if (location.startsWith('/favorites')) return 2;
-    if (location.startsWith('/mypage')) return 3;
+    if (location.startsWith(AppRoutes.home)) return 0;
+    if (location.startsWith(AppRoutes.map)) return 1;
+    if (location.startsWith(AppRoutes.favorites)) return 2;
+    if (location.startsWith(AppRoutes.mypage)) return 3;
     return 0;
   }
 
   void _onItemTapped(int index, BuildContext context) {
-    switch (index) {
-      case 0:
-        context.go('/home');
-        break;
-      case 1:
-        context.go('/map');
-        break;
-      case 2:
-        context.go('/favorites');
-        break;
-      case 3:
-        context.go('/mypage');
-        break;
-    }
+    const destinations = [
+      AppRoutes.home,
+      AppRoutes.map,
+      AppRoutes.favorites,
+      AppRoutes.mypage,
+    ];
+    context.go(destinations[index]);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_preferences_provider.dart';
+import '../../../../app/core/widgets/selection_list_tile.dart';
 
 class DefaultModePage extends StatelessWidget {
   const DefaultModePage({super.key});
@@ -14,64 +15,36 @@ class DefaultModePage extends StatelessWidget {
       body: Consumer<UserPreferencesProvider>(
         builder: (context, provider, child) {
           final currentMode = provider.preferences.defaultMode;
-          
+
+          void select(String value) {
+            provider.updateDefaultMode(value);
+            Navigator.pop(context);
+          }
+
           return ListView(
             children: [
-              _buildOption(
-                context: context,
-                value: 'custom',
+              SelectionListTile(
                 label: '맞춤형',
                 description: 'AI가 상황에 맞게 추천',
                 isSelected: currentMode == 'custom',
-                onTap: () {
-                  provider.updateDefaultMode('custom');
-                  Navigator.pop(context);
-                },
+                onTap: () => select('custom'),
               ),
-              _buildOption(
-                context: context,
-                value: 'fast',
+              SelectionListTile(
                 label: '빠르게',
                 description: '시간 우선 경로',
                 isSelected: currentMode == 'fast',
-                onTap: () {
-                  provider.updateDefaultMode('fast');
-                  Navigator.pop(context);
-                },
+                onTap: () => select('fast'),
               ),
-              _buildOption(
-                context: context,
-                value: 'cheap',
+              SelectionListTile(
                 label: '저렴하게',
                 description: '비용 우선 경로',
                 isSelected: currentMode == 'cheap',
-                onTap: () {
-                  provider.updateDefaultMode('cheap');
-                  Navigator.pop(context);
-                },
+                onTap: () => select('cheap'),
               ),
             ],
           );
         },
       ),
-    );
-  }
-
-  Widget _buildOption({
-    required BuildContext context,
-    required String value,
-    required String label,
-    required String description,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      title: Text(label),
-      subtitle: Text(description, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-      trailing: isSelected
-          ? const Icon(Icons.check, color: Colors.blue)
-          : null,
-      onTap: onTap,
     );
   }
 }

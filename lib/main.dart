@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 // App
 import 'app/config/app_router.dart';
+import 'app/config/app_theme.dart';
 
 // ============================================
 // 📌 Auth
@@ -145,10 +146,8 @@ class MyApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
         routerConfig: appRouter,
         debugShowCheckedModeBanner: false,
       ),

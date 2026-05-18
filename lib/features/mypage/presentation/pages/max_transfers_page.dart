@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_preferences_provider.dart';
+import '../../../../app/config/app_constants.dart';
+import '../../../../app/core/widgets/selection_list_tile.dart';
 
 class MaxTransfersPage extends StatelessWidget {
   const MaxTransfersPage({super.key});
@@ -14,69 +16,26 @@ class MaxTransfersPage extends StatelessWidget {
       body: Consumer<UserPreferencesProvider>(
         builder: (context, provider, child) {
           final currentMax = provider.preferences.maxTransfers;
-          
+
+          void select(int value) {
+            provider.updateMaxTransfers(value);
+            Navigator.pop(context);
+          }
+
           return ListView(
             children: [
-              _buildOption(
-                context: context,
-                value: 1,
-                label: '1회',
-                isSelected: currentMax == 1,
-                onTap: () {
-                  provider.updateMaxTransfers(1);
-                  Navigator.pop(context);
-                },
-              ),
-              _buildOption(
-                context: context,
-                value: 2,
-                label: '2회',
-                isSelected: currentMax == 2,
-                onTap: () {
-                  provider.updateMaxTransfers(2);
-                  Navigator.pop(context);
-                },
-              ),
-              _buildOption(
-                context: context,
-                value: 3,
-                label: '3회',
-                isSelected: currentMax == 3,
-                onTap: () {
-                  provider.updateMaxTransfers(3);
-                  Navigator.pop(context);
-                },
-              ),
-              _buildOption(
-                context: context,
-                value: 99,
+              SelectionListTile(label: '1회', isSelected: currentMax == 1, onTap: () => select(1)),
+              SelectionListTile(label: '2회', isSelected: currentMax == 2, onTap: () => select(2)),
+              SelectionListTile(label: '3회', isSelected: currentMax == 3, onTap: () => select(3)),
+              SelectionListTile(
                 label: '상관없음',
-                isSelected: currentMax == 99,
-                onTap: () {
-                  provider.updateMaxTransfers(99);
-                  Navigator.pop(context);
-                },
+                isSelected: currentMax == AppConstants.unlimited,
+                onTap: () => select(AppConstants.unlimited),
               ),
             ],
           );
         },
       ),
-    );
-  }
-
-  Widget _buildOption({
-    required BuildContext context,
-    required int value,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      title: Text(label),
-      trailing: isSelected
-          ? const Icon(Icons.check, color: Colors.blue)
-          : null,
-      onTap: onTap,
     );
   }
 }

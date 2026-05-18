@@ -119,7 +119,7 @@ class RouteDetailPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: _getStepColor(step).withValues(alpha: 0.2),
+                    color: step.type.color.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Text(step.icon, style: const TextStyle(fontSize: 24)),
@@ -142,7 +142,7 @@ class RouteDetailPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: _getStepColor(step),
+                              color: step.type.color,
                             ),
                           ),
                           if (step.line != null) ...[
@@ -150,7 +150,7 @@ class RouteDetailPage extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: _getStepColor(step).withValues(alpha: 0.2),
+                                color: step.type.color.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -158,7 +158,7 @@ class RouteDetailPage extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: _getStepColor(step),
+                                  color: step.type.color,
                                 ),
                               ),
                             ),
@@ -193,16 +193,4 @@ class RouteDetailPage extends StatelessWidget {
     );
   }
 
-  Color _getStepColor(RouteStep step) {
-    switch (step.type) {
-      case TransportType.subway:
-        return Colors.blue;
-      case TransportType.bus:
-        return Colors.green;
-      case TransportType.taxi:
-        return Colors.orange;
-      case TransportType.walk:
-        return Colors.grey;
-    }
-  }
 }

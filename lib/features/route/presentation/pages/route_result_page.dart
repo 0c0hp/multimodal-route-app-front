@@ -28,7 +28,31 @@ class _RouteResultPageState extends State<RouteResultPage>
     _tabController = TabController(
       length: 4,
       vsync: this,
-      initialIndex: widget.initialTab, // ✅ 선택한 탭으로 시작
+      initialIndex: widget.initialTab,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkArrivalTime());
+  }
+
+  void _checkArrivalTime() {
+    final routeProvider = context.read<RouteProvider>();
+    if (!routeProvider.noRouteInTime) return;
+
+    final desired = routeProvider.desiredArrivalTime!;
+    final timeStr =
+        '${desired.hour.toString().padLeft(2, '0')}:${desired.minute.toString().padLeft(2, '0')}';
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('⚠️ 시간 내 도착 불가'),
+        content: Text('$timeStr까지 도착 가능한 경로가 없습니다.\n현재 가능한 최적 경로를 보여드립니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -43,10 +67,7 @@ class _RouteResultPageState extends State<RouteResultPage>
     return Consumer<RouteProvider>(
       builder: (context, routeProvider, child) {
         if (routeProvider.isLoading) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('경로 검색 중')),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return const _AiLoadingScreen();
         }
 
         if (routeProvider.error != null) {
@@ -118,7 +139,7 @@ class _RouteResultPageState extends State<RouteResultPage>
                       style: TextStyle(color: Colors.grey[600]),
                     ),
                     Text(
-                      '${route.totalDuration}분',
+                      _formatDuration(route.totalDuration),
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -140,6 +161,24 @@ class _RouteResultPageState extends State<RouteResultPage>
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: Colors.blue,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '도착 예정',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                    Text(
+                      '${route.arrivalTime.hour}시 ${route.arrivalTime.minute.toString().padLeft(2, '0')}분',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepOrange,
                       ),
                     ),
                   ],
@@ -197,9 +236,9 @@ class _RouteResultPageState extends State<RouteResultPage>
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: _getStepColor(step.type),
+                backgroundColor: step.type.color,
                 child: Icon(
-                  _getStepIcon(step.type),
+                  step.type.icon,
                   color: Colors.white,
                 ),
               ),
@@ -253,6 +292,13 @@ class _RouteResultPageState extends State<RouteResultPage>
     );
   }
 
+  String _formatDuration(int minutes) {
+    if (minutes < 60) return '$minutes분';
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    return m == 0 ? '$h시간' : '$h시간 $m분';
+  }
+
   String _getModeText(RouteMode mode) {
     switch (mode) {
       case RouteMode.fast:
@@ -266,29 +312,85 @@ class _RouteResultPageState extends State<RouteResultPage>
     }
   }
 
-  IconData _getStepIcon(TransportType type) {
-    switch (type) {
-      case TransportType.subway:
-        return Icons.subway;
-      case TransportType.bus:
-        return Icons.directions_bus;
-      case TransportType.taxi:
-        return Icons.local_taxi;
-      case TransportType.walk:
-        return Icons.directions_walk;
-    }
+}
+
+class _AiLoadingScreen extends StatefulWidget {
+  const _AiLoadingScreen();
+
+  @override
+  State<_AiLoadingScreen> createState() => _AiLoadingScreenState();
+}
+
+class _AiLoadingScreenState extends State<_AiLoadingScreen> {
+  static const _steps = [
+    '📍 출발지·도착지 분석 중...',
+    '🚇 대중교통 경로 탐색 중...',
+    '🚕 택시 경로 계산 중...',
+    '🤖 AI 최적 경로 선별 중...',
+    '✅ 경로 결과 정리 중...',
+  ];
+
+  int _currentStep = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
   }
 
-  Color _getStepColor(TransportType type) {
-    switch (type) {
-      case TransportType.subway:
-        return Colors.blue;
-      case TransportType.bus:
-        return Colors.green;
-      case TransportType.taxi:
-        return Colors.orange;
-      case TransportType.walk:
-        return Colors.purple;
-    }
+  void _tick() {
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      if (_currentStep < _steps.length - 1) {
+        setState(() => _currentStep++);
+        _tick();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('경로 검색 중')),
+      body: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(strokeWidth: 3),
+            const SizedBox(height: 40),
+            ...List.generate(_steps.length, (i) {
+              final done = i < _currentStep;
+              final active = i == _currentStep;
+              return AnimatedOpacity(
+                opacity: i <= _currentStep ? 1.0 : 0.25,
+                duration: const Duration(milliseconds: 400),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        done ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: done ? Colors.green : (active ? Colors.blue : Colors.grey),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _steps[i],
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                          color: active ? Colors.blue[800] : Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 }
