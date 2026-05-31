@@ -104,6 +104,13 @@ class MyPagePage extends StatelessWidget {
                 color: Colors.red,
                 onTap: () => _handleLogout(context),
               ),
+              _buildActionCard(
+                context,
+                icon: Icons.person_remove,
+                title: '회원 탈퇴',
+                color: Colors.grey,
+                onTap: () => _handleWithdraw(context),
+              ),
             ],
           );
         },
@@ -288,6 +295,33 @@ class MyPagePage extends StatelessWidget {
         return '맞춤형';
       default:
         return '맞춤형';
+    }
+  }
+
+  Future<void> _handleWithdraw(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('회원 탈퇴'),
+        content: const Text('탈퇴 시 모든 데이터가 삭제되며\n복구할 수 없습니다. 정말 탈퇴하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('탈퇴', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await context.read<AuthProvider>().logout();
+      if (context.mounted) {
+        context.go(AppRoutes.socialLogin);
+      }
     }
   }
 

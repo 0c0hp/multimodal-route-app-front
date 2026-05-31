@@ -18,7 +18,20 @@ class _SignupPageState extends State<SignupPage> {
   final _passwordConfirmController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscurePasswordConfirm = true;
-  bool _agreedToTerms = false;  // ✅ 이용약관 동의 여부
+  bool _agreedToTerms = false;
+  bool _agreedToPrivacy = false;
+  bool _agreedToMarketing = false;
+
+  bool get _allRequired => _agreedToTerms && _agreedToPrivacy;
+  bool get _allAgreed => _agreedToTerms && _agreedToPrivacy && _agreedToMarketing;
+
+  void _toggleAll(bool value) {
+    setState(() {
+      _agreedToTerms = value;
+      _agreedToPrivacy = value;
+      _agreedToMarketing = value;
+    });
+  }
 
   @override
   void dispose() {
@@ -204,31 +217,55 @@ class _SignupPageState extends State<SignupPage> {
                 
                 const SizedBox(height: 24),
                 
-                // ✅ 이용약관 동의 체크박스
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _agreedToTerms,
-                      onChanged: (value) {
-                        setState(() {
-                          _agreedToTerms = value ?? false;
-                        });
-                      },
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _agreedToTerms = !_agreedToTerms;
-                          });
-                        },
-                        child: const Text(
-                          '이용약관 및 개인정보처리방침에 동의합니다',
-                          style: TextStyle(fontSize: 14),
+                // 약관 동의 섹션
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey[300]!),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      // 전체 동의
+                      CheckboxListTile(
+                        value: _allAgreed,
+                        onChanged: (v) => _toggleAll(v ?? false),
+                        title: const Text(
+                          '전체 동의',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                         ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: Colors.blue,
                       ),
-                    ),
-                  ],
+                      Divider(height: 1, color: Colors.grey[300]),
+                      // 이용약관 (필수)
+                      CheckboxListTile(
+                        value: _agreedToTerms,
+                        onChanged: (v) => setState(() => _agreedToTerms = v ?? false),
+                        title: const Text('[필수] 이용약관 동의', style: TextStyle(fontSize: 14)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: Colors.blue,
+                        dense: true,
+                      ),
+                      // 개인정보 (필수)
+                      CheckboxListTile(
+                        value: _agreedToPrivacy,
+                        onChanged: (v) => setState(() => _agreedToPrivacy = v ?? false),
+                        title: const Text('[필수] 개인정보 수집 및 이용 동의', style: TextStyle(fontSize: 14)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: Colors.blue,
+                        dense: true,
+                      ),
+                      // 마케팅 (선택)
+                      CheckboxListTile(
+                        value: _agreedToMarketing,
+                        onChanged: (v) => setState(() => _agreedToMarketing = v ?? false),
+                        title: const Text('[선택] 마케팅 정보 수신 동의', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: Colors.blue,
+                        dense: true,
+                      ),
+                    ],
+                  ),
                 ),
                 
                 const SizedBox(height: 16),
@@ -285,8 +322,7 @@ class _SignupPageState extends State<SignupPage> {
       return;
     }
 
-    // ✅ 이용약관 동의 체크
-    if (!_agreedToTerms) {
+    if (!_allRequired) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('이용약관 및 개인정보처리방침에 동의해주세요'),
